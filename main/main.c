@@ -158,7 +158,7 @@ void app_main(void) {
             // First 20 seconds: large clock only, shifted slightly left.
             if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d:%02d",ti.tm_hour,ti.tm_min);
             else snprintf(line,sizeof(line),"--:--");
-            draw_text(line,8,18,4);
+            draw_text(line,12,18,4);
         } else {
             // Next 20 seconds: date and status at the top, large clock below.
             if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d/%02d/%04d",ti.tm_mday,ti.tm_mon+1,ti.tm_year+1900);
@@ -180,7 +180,7 @@ void app_main(void) {
 
             if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d:%02d",ti.tm_hour,ti.tm_min);
             else snprintf(line,sizeof(line),"--:--");
-            draw_text(line,8,34,4);
+            draw_text(line,12,34,4);
         }
 
         oled_flush();
