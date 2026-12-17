@@ -28,6 +28,7 @@ jobs:
           cd esp-idf
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           p = Path("components/bootloader_support/bootloader_flash/src/bootloader_flash.c")
           s = p.read_text()
@@ -36,24 +37,21 @@ jobs:
           if signature not in s:
               raise SystemExit("ERROR: is_xmc_chip_strict() was not found in ESP-IDF v5.5.5 source.")
 
-          needle = """    if (vendor_id != XMC_VENDOR_ID_1) {
-                  return false;
-              }"""
-          replacement = """    if (vendor_id != XMC_VENDOR_ID_1) {
-                  return false;
-              }
+          if "mfid == 0x70 && cpid == 0x18" not in s:
+              pattern = r'(if\s*\(\s*vendor_id\s*!=\s*XMC_VENDOR_ID_1\s*\)\s*\{\s*return\s+false\s*;\s*\})'
+              addition = r"""\1
 
               // Experimental exception for this board's XMC JEDEC ID 0x207018.
               if (mfid == 0x70 && cpid == 0x18) {
                   return true;
               }"""
-          if "mfid == 0x70 && cpid == 0x18" not in s:
-              if needle not in s:
-                  raise SystemExit("ERROR: Expected XMC vendor check was not found; source layout differs.")
-              s = s.replace(needle, replacement, 1)
+              s, count = re.subn(pattern, addition, s, count=1)
+              if count != 1:
+                  raise SystemExit("ERROR: Expected XMC vendor check was not found.")
               p.write_text(s)
 
           print("Experimental XMC exception verified for JEDEC ID 0x207018.")
+          PY
           PY
 
       - name: Configure and build
