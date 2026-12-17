@@ -78,6 +78,10 @@ static void draw_char(char ch,int x,int y,int scale) {
             if(g[col]&(1<<row)) for(int dx=0;dx<scale;dx++) for(int dy=0;dy<scale;dy++) px(x+col*scale+dx,y+row*scale+dy,true);
     } else if(ch==':') {
         for(int k=0;k<2;k++) for(int dx=0;dx<scale;dx++) for(int dy=0;dy<scale;dy++) px(x+dx,y+(k?5:1)*scale+dy,true);
+    } else if(ch=='C') {
+        const uint8_t g[5] = {0x3E,0x41,0x41,0x41,0x22};
+        for(int col=0;col<5;col++) for(int row=0;row<7;row++)
+            if(g[col]&(1<<row)) for(int dx=0;dx<scale;dx++) for(int dy=0;dy<scale;dy++) px(x+col*scale+dx,y+row*scale+dy,true);
     } else if(ch=='-' || ch=='.' || ch=='/') {
         if(ch=='-') for(int i=0;i<4*scale;i++) px(x+i,y+3*scale,true);
         if(ch=='.') px(x,y+6*scale,true);
@@ -129,29 +133,57 @@ void app_main(void) {
     start_sntp();
     temperature_sensor_config_t tcfg=TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
     if(temperature_sensor_install(&tcfg,&temp_handle)==ESP_OK) temperature_sensor_enable(temp_handle);
+    TickType_t last_switch = xTaskGetTickCount();
+    bool info_screen = false;
     while(1) {
+        TickType_t ticks = xTaskGetTickCount();
+        if ((ticks - last_switch) >= pdMS_TO_TICKS(20000)) {
+            info_screen = !info_screen;
+            last_switch = ticks;
+        }
+
         memset(fb,0,sizeof(fb));
         time_t now=time(NULL); struct tm ti={0}; localtime_r(&now,&ti);
         char line[32];
-        if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d:%02d",ti.tm_hour,ti.tm_min);
-        else snprintf(line,sizeof(line),"--:--");
-        draw_text(line,10,5,3);
-        if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d/%02d/%04d",ti.tm_mday,ti.tm_mon+1,ti.tm_year+1900);
-        else snprintf(line,sizeof(line),"--/--/----");
-        draw_text(line,15,31,1);
-        draw_wifi(4,48);
-        if(wifi_connected) {
+
+        if (wifi_connected) {
             wifi_ap_record_t ap;
-            if(esp_wifi_sta_get_ap_info(&ap)==ESP_OK) wifi_rssi=ap.rssi;
-            snprintf(line,sizeof(line),"%d",wifi_rssi);
-            draw_text(line,20,47,1);
-        } else draw_text("--",20,47,1);
+            if (esp_wifi_sta_get_ap_info(&ap)==ESP_OK) wifi_rssi=ap.rssi;
+        }
+
         float temp=0;
-        if(temp_handle && temperature_sensor_get_celsius(temp_handle,&temp)==ESP_OK) {
-            snprintf(line,sizeof(line),"%d", (int)(temp+0.5f));
-            draw_text(line,91,47,1); draw_char('.',110,47,1); draw_char('C',116,47,1);
-        } else draw_text("--",91,47,1);
+        bool temp_ok = temp_handle && temperature_sensor_get_celsius(temp_handle,&temp)==ESP_OK;
+
+        if (!info_screen) {
+            // First 20 seconds: large clock only, shifted slightly left.
+            if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d:%02d",ti.tm_hour,ti.tm_min);
+            else snprintf(line,sizeof(line),"--:--");
+            draw_text(line,8,18,4);
+        } else {
+            // Next 20 seconds: date and status at the top, large clock below.
+            if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d/%02d/%04d",ti.tm_mday,ti.tm_mon+1,ti.tm_year+1900);
+            else snprintf(line,sizeof(line),"--/--/----");
+            draw_text(line,34,0,1);
+
+            draw_wifi(4,12);
+            if(wifi_connected) snprintf(line,sizeof(line),"%d",wifi_rssi);
+            else snprintf(line,sizeof(line),"--");
+            draw_text(line,18,12,1);
+
+            if(temp_ok) {
+                snprintf(line,sizeof(line),"%d",(int)(temp+0.5f));
+                draw_text(line,96,12,1);
+                draw_char('C',114,12,1);
+            } else {
+                draw_text("--",96,12,1);
+            }
+
+            if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d:%02d",ti.tm_hour,ti.tm_min);
+            else snprintf(line,sizeof(line),"--:--");
+            draw_text(line,8,34,4);
+        }
+
         oled_flush();
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        vTaskDelay(pdMS_TO_TICKS(250));
     }
 }
