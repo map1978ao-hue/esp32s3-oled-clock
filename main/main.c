@@ -155,32 +155,27 @@ void app_main(void) {
         bool temp_ok = temp_handle && temperature_sensor_get_celsius(temp_handle,&temp)==ESP_OK;
 
         if (!info_screen) {
-            // First 20 seconds: large clock only, centered.
+            // First screen: large clock centered.
             if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d:%02d",ti.tm_hour,ti.tm_min);
             else snprintf(line,sizeof(line),"--:--");
             draw_text(line,12,18,4);
         } else {
-            // Second screen: temperature and Wi-Fi signal on top, date below, clock centered at the bottom.
+            // Second screen: centered date; small temperature and Wi-Fi signal in the upper corners.
+            if(temp_ok) {
+                snprintf(line,sizeof(line),"%dC",(int)(temp+0.5f));
+                draw_text(line,2,2,1);
+            } else {
+                draw_text("--C",2,2,1);
+            }
+
             if(wifi_connected) snprintf(line,sizeof(line),"%d",wifi_rssi);
             else snprintf(line,sizeof(line),"--");
-            draw_wifi(4,0);
-            draw_text(line,18,0,1);
-
-            if(temp_ok) {
-                snprintf(line,sizeof(line),"%d", (int)(temp+0.5f));
-                draw_text(line,96,0,1);
-                draw_char('C',114,0,1);
-            } else {
-                draw_text("--",96,0,1);
-            }
+            draw_text(line,88,2,1);
+            draw_wifi(114,0);
 
             if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d/%02d/%04d",ti.tm_mday,ti.tm_mon+1,ti.tm_year+1900);
             else snprintf(line,sizeof(line),"--/--/----");
-            draw_text(line,34,13,1);
-
-            if(ti.tm_year>120) snprintf(line,sizeof(line),"%02d:%02d",ti.tm_hour,ti.tm_min);
-            else snprintf(line,sizeof(line),"--:--");
-            draw_text(line,12,34,4);
+            draw_text(line,4,25,2);
         }
 
         oled_flush();
