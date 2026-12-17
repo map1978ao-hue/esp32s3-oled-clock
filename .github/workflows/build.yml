@@ -10,18 +10,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y git wget flex bison gperf python3 python3-venv cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0
-
       - name: Install ESP-IDF v5.5.5
         run: |
           git clone --recursive --depth 1 --branch v5.5.5 https://github.com/espressif/esp-idf.git
           cd esp-idf
           ./install.sh esp32s3
-
       - name: Apply experimental XMC patch
         run: |
           cd esp-idf
@@ -31,11 +28,11 @@ jobs:
           p = Path("components/bootloader_support/bootloader_flash/src/bootloader_flash.c")
           s = p.read_text()
           start = s.index("static IRAM_ATTR bool is_xmc_chip_strict")
-          end = s.index("\\n}", start) + 2
+          end = s.index("\n}", start) + 2
           func = s[start:end]
           if "mfid == 0x70 && cpid == 0x18" not in func:
-              pattern = re.compile(r'(if\\s*\\(\\s*vendor_id\\s*!=\\s*XMC_VENDOR_ID_1\\s*\\)\\s*\\{\\s*return\\s+false\\s*;\\s*\\})')
-              replacement = r'''\\1
+              pattern = re.compile(r'(if\s*\(\s*vendor_id\s*!=\s*XMC_VENDOR_ID_1\s*\)\s*\{\s*return\s+false\s*;\s*\})')
+              replacement = r'''\1
 
               // Experimental exception for JEDEC ID 0x207018.
               if (mfid == 0x70 && cpid == 0x18) {
@@ -46,24 +43,23 @@ jobs:
                   raise SystemExit("ERROR: Could not locate expected XMC vendor check.")
               s = s[:start] + patched + s[end:]
               p.write_text(s)
-          print("XMC experimental patch present.")
-
-      - name: Build firmware
+          print("Experimental XMC patch applied/verified.")
+      - name: Configure and build
         shell: bash
         env:
-          WIFI_SSID: ${{ secrets.WIFI_SSID }}
-          WIFI_PASSWORD: ${{ secrets.WIFI_PASSWORD }}
+          WIFI_SSID: \${{ secrets.WIFI_SSID }}
+          WIFI_PASSWORD: \${{ secrets.WIFI_PASSWORD }}
         run: |
           . esp-idf/export.sh
           python3 - <<'PY'
           import os
           from pathlib import Path
           def cstr(value):
-              return value.replace("\\\\", "\\\\\\\\").replace('"', '\\\\"')
+              return value.replace("\\", "\\\\").replace('"', '\\"')
           Path("main/wifi_config.h").write_text(
-              '#pragma once\\n'
-              '#define WIFI_SSID "' + cstr(os.getenv("WIFI_SSID", "")) + '"\\n'
-              '#define WIFI_PASSWORD "' + cstr(os.getenv("WIFI_PASSWORD", "")) + '"\\n'
+              '#pragma once\n'
+              '#define WIFI_SSID "' + cstr(os.getenv("WIFI_SSID", "")) + '"\n'
+              '#define WIFI_PASSWORD "' + cstr(os.getenv("WIFI_PASSWORD", "")) + '"\n'
           )
           PY
           cat > sdkconfig.defaults <<'EOF'
@@ -76,7 +72,6 @@ jobs:
           EOF
           idf.py set-target esp32s3
           idf.py build
-
       - name: Upload complete firmware
         uses: actions/upload-artifact@v4
         with:
