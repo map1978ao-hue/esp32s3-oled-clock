@@ -52,7 +52,6 @@ jobs:
 
           print("Experimental XMC exception verified for JEDEC ID 0x207018.")
           PY
-          PY
 
       - name: Configure and build
         shell: bash
